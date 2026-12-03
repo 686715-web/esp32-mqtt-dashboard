@@ -1,0 +1,117 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 MQTT Dashboard</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: white;
+  text-align: center;
+}
+.container {
+  max-width: 500px;
+  margin: 50px auto;
+  padding: 25px;
+  background: #1e293b;
+  border-radius: 18px;
+}
+h1 { color: #38bdf8; }
+.status {
+  padding: 15px;
+  background: #334155;
+  border-radius: 10px;
+  margin: 20px 0;
+}
+button {
+  width: 42%;
+  padding: 18px;
+  margin: 8px;
+  border: 0;
+  border-radius: 10px;
+  color: white;
+  font-size: 20px;
+  cursor: pointer;
+}
+.on { background: #16a34a; }
+.off { background: #dc2626; }
+.small { font-size: 13px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>ESP32 CONTROL</h1>
+  <div class="status">
+    MQTT: <strong id="connection">กำลังเชื่อมต่อ...</strong>
+  </div>
+  <div class="status">
+    BOARD STATUS: <strong id="board">UNKNOWN</strong>
+  </div>
+  <div class="status">
+    RELAY: <strong id="relay">UNKNOWN</strong>
+  </div>
+  <button class="on" onclick="sendCommand('RELAY_ON')">ON</button>
+  <button class="off" onclick="sendCommand('RELAY_OFF')">OFF</button>
+  <p class="small">ESP32 MQTT Dashboard</p>
+</div>
+
+<script>
+const host = "j1f119b2.ala.asia-southeast1.emqxsl.com";
+const port = 8084;
+const username = "ใส่ MQTT USERNAME";
+const password = "ใส่ MQTT PASSWORD";
+
+const client = mqtt.connect(
+  `wss://${host}:${port}/mqtt`,
+  {
+    username,
+    password,
+    clientId: "web_" + Math.random().toString(16).slice(2),
+    clean: true,
+    connectTimeout: 10000,
+    reconnectPeriod: 3000
+  }
+);
+
+client.on("connect", () => {
+  document.getElementById("connection").textContent = "CONNECTED";
+  client.subscribe("gate/board4/status");
+});
+
+client.on("message", (topic, message) => {
+  const value = message.toString();
+  document.getElementById("board").textContent = "ONLINE";
+  if (value === "RELAY_ON") {
+    document.getElementById("relay").textContent = "ON";
+  } else if (value === "RELAY_OFF") {
+    document.getElementById("relay").textContent = "OFF";
+  }
+});
+
+client.on("offline", () => {
+  document.getElementById("connection").textContent = "OFFLINE";
+});
+
+client.on("error", () => {
+  document.getElementById("connection").textContent = "ERROR";
+});
+
+function sendCommand(command) {
+  if (!client.connected) {
+    alert("MQTT ยังไม่ได้เชื่อมต่อ");
+    return;
+  }
+  client.publish(
+    "gate/cmd",
+    JSON.stringify({command: command}),
+    {qos: 1}
+  );
+}
+</script>
+</body>
+</html>
